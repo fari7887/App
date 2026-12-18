@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Aiko</string>
+    <string name="accessibility_description">Lets Aiko tap, type and scroll for you when you give a command. Aiko never acts without a command from you, and side effects like sending a message always ask you first.</string>
+    <string name="widget_description">Tap and speak to Aiko</string>
+</resources>

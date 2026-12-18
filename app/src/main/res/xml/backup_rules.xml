@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="database" path="aiko.db" />
+    <exclude domain="database" path="aiko.db-journal" />
+    <exclude domain="database" path="aiko.db-wal" />
+    <exclude domain="database" path="aiko.db-shm" />
+    <exclude domain="file" path="datastore/" />
+    <exclude domain="sharedpref" path="aiko_tink_keyset.xml" />
+</full-backup-content>
