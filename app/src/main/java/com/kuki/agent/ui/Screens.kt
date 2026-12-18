@@ -46,6 +46,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -99,8 +103,8 @@ fun AikoAppRoot(settings: AikoSettings, startListeningSignal: Int,
                 }
             )
             else -> {
-                Column(Modifier.fillMaxSize()) {
-                    Box(Modifier.weight(1f)) {
+                Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().padding(bottom = 104.dp)) {
                         when {
                             pushed == Pushed.DETAIL && detailId != null ->
                                 ActionDetailScreen(detailId!!,
@@ -134,8 +138,10 @@ fun AikoAppRoot(settings: AikoSettings, startListeningSignal: Int,
                                 onAbout = { pushed = Pushed.ABOUT })
                         }
                     }
-                    BottomBar(tab) { selected ->
-                        tab = selected; pushed = Pushed.NONE
+                    Box(Modifier.align(Alignment.BottomCenter)) {
+                        BottomBar(tab, onMic = { tab = Tab.CONTROL; pushed = Pushed.NONE; onMicTap("voice") }) { selected ->
+                            tab = selected; pushed = Pushed.NONE
+                        }
                     }
                 }
             }
@@ -153,25 +159,71 @@ fun SplashScreen(name: String) {
     val c = LocalAikoColors.current
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
-        Orb(120)
-        Spacer(Modifier.height(28.dp))
-        Text(name, color = c.textPrimary, fontFamily = Inter, fontSize = 40.sp,
-            fontWeight = FontWeight.SemiBold)
+        Orb(150)
+        Spacer(Modifier.height(30.dp))
+        Text(name, color = c.textPrimary, fontFamily = Inter, fontSize = 48.sp,
+            fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
+        Spacer(Modifier.height(8.dp))
+        Text("Your brain. Your phone. Your voice.", color = c.textSecondary,
+            fontFamily = Inter, fontSize = 16.sp)
     }
 }
 
 @Composable
-fun BottomBar(tab: Tab, onSelect: (Tab) -> Unit) {
+fun BottomBar(tab: Tab, onMic: () -> Unit, onSelect: (Tab) -> Unit) {
     val c = LocalAikoColors.current
-    Column(Modifier.fillMaxWidth().background(c.surfaceElevated.copy(alpha = 0.96f))) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
-        Row(Modifier.fillMaxWidth().navigationBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceAround) {
-            TabItem("Control", Icons.Filled.Home, tab == Tab.CONTROL) { onSelect(Tab.CONTROL) }
-            TabItem("History", Icons.Filled.Check, tab == Tab.HISTORY) { onSelect(Tab.HISTORY) }
-            TabItem("Setup", MicIcon, tab == Tab.SETUP) { onSelect(Tab.SETUP) }
-            TabItem("Settings", Icons.Filled.Settings, tab == Tab.SETTINGS) { onSelect(Tab.SETTINGS) }
+    val haptics = LocalHapticFeedback.current
+    Box(
+        Modifier.fillMaxWidth().navigationBarsPadding()
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Row(
+            Modifier.fillMaxWidth()
+                .shadow(24.dp, RoundedCornerShape(34.dp),
+                    ambientColor = c.shadow.copy(alpha = 0.22f),
+                    spotColor = c.shadow.copy(alpha = 0.22f))
+                .clip(RoundedCornerShape(34.dp))
+                .background(
+                    if (c.dark) Color(0xFF17171F).copy(alpha = 0.94f)
+                    else Color.White.copy(alpha = 0.94f)
+                )
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TabItem("Control", Icons.Filled.Home, tab == Tab.CONTROL) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onSelect(Tab.CONTROL)
+            }
+            TabItem("History", Icons.Filled.Check, tab == Tab.HISTORY) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onSelect(Tab.HISTORY)
+            }
+            Spacer(Modifier.width(72.dp))
+            TabItem("Setup", MicIcon, tab == Tab.SETUP) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onSelect(Tab.SETUP)
+            }
+            TabItem("Settings", Icons.Filled.Settings, tab == Tab.SETTINGS) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onSelect(Tab.SETTINGS)
+            }
+        }
+        // Raised gradient mic — the one action that matters most.
+        Box(
+            Modifier.offset(y = (-26).dp).size(68.dp)
+                .shadow(18.dp, CircleShape,
+                    ambientColor = Color(0xFF7C5CFF).copy(alpha = 0.45f),
+                    spotColor = Color(0xFF7C5CFF).copy(alpha = 0.45f))
+                .clip(CircleShape).background(OrbGradient)
+                .clickable {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress); onMic()
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(MicIcon, contentDescription = "Tap and speak", tint = Color.White,
+                modifier = Modifier.size(30.dp))
         }
     }
 }
@@ -181,13 +233,17 @@ fun TabItem(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector
             selected: Boolean, onClick: () -> Unit) {
     val c = LocalAikoColors.current
     Column(horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 6.dp)) {
+        modifier = Modifier.clip(RoundedCornerShape(22.dp))
+            .background(if (selected) c.pastelLavender else Color.Transparent)
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 8.dp)) {
         Icon(icon, contentDescription = label,
             tint = if (selected) c.accent else c.textSecondary,
             modifier = Modifier.size(24.dp))
+        Spacer(Modifier.height(2.dp))
         Text(label, color = if (selected) c.accent else c.textSecondary,
-            fontFamily = Inter, fontSize = 12.sp)
+            fontFamily = Inter, fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
     }
 }
 
@@ -203,12 +259,12 @@ fun OnboardingScreen(assistantName: String, onDone: () -> Unit) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center) {
-            Orb(140)
+            Orb(170)
             Spacer(Modifier.height(36.dp))
             when (page) {
                 0 -> {
                     Text("Meet $assistantName.", color = c.textPrimary, fontFamily = Inter,
-                        fontSize = 40.sp, fontWeight = FontWeight.SemiBold,
+                        fontSize = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp,
                         textAlign = TextAlign.Center)
                     Spacer(Modifier.height(14.dp))
                     Text("Your own voice assistant, powered by your own brain.",
@@ -217,7 +273,7 @@ fun OnboardingScreen(assistantName: String, onDone: () -> Unit) {
                 }
                 1 -> {
                     Text("Your phone, by voice.", color = c.textPrimary, fontFamily = Inter,
-                        fontSize = 40.sp, fontWeight = FontWeight.SemiBold,
+                        fontSize = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp,
                         textAlign = TextAlign.Center)
                     Spacer(Modifier.height(14.dp))
                     Text("Say it, and $assistantName opens apps, taps, types and scrolls for you.",
@@ -236,7 +292,7 @@ fun OnboardingScreen(assistantName: String, onDone: () -> Unit) {
                 }
                 else -> {
                     Text("Your brain. Your data.", color = c.textPrimary, fontFamily = Inter,
-                        fontSize = 40.sp, fontWeight = FontWeight.SemiBold,
+                        fontSize = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp,
                         textAlign = TextAlign.Center)
                     Spacer(Modifier.height(14.dp))
                     Text("Your commands and the labels on your screen go to your own API. " +
@@ -286,42 +342,56 @@ fun ControlScreen(settings: AikoSettings, onMicTap: () -> Unit,
         .verticalScroll(rememberScrollState())
         .padding(horizontal = 22.dp)) {
         Spacer(Modifier.height(18.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(settings.assistantName, color = c.textPrimary, fontFamily = Inter,
-                fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.width(10.dp))
-            StatusDot(engine.brainReachable)
-            Spacer(Modifier.width(6.dp))
-            Text(when (engine.brainReachable) {
-                true -> "Brain reachable"; false -> "Brain unreachable"; null -> "Checking brain…"
-            }, color = c.textSecondary, fontFamily = Inter, fontSize = 13.sp)
-        }
-        Spacer(Modifier.height(8.dp))
+        Text("Hey, I'm ${settings.assistantName}", color = c.textPrimary,
+            fontFamily = Inter, fontSize = 34.sp, fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.4).sp)
+        Spacer(Modifier.height(6.dp))
         Text(when (engine.phase) {
             Phase.THINKING -> "Thinking…"
-            Phase.ACTING -> "Working…"
+            Phase.ACTING -> "Working on it…"
             Phase.CONFIRMING -> "Waiting for your confirmation"
             else -> "Ready when you are."
         }, color = c.textSecondary, fontFamily = Inter, fontSize = 17.sp)
-
-        if (!controlsOn) {
-            Spacer(Modifier.height(18.dp))
-            AikoCard(Modifier.fillMaxWidth().clickable { onGoSetup() }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Controls are off", color = c.textPrimary, fontFamily = Inter,
-                            fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Tap to finish setup so ${settings.assistantName} can tap and type for you.",
-                            color = c.textSecondary, fontFamily = Inter, fontSize = 14.sp)
-                    }
-                    Text("›", color = c.link, fontSize = 24.sp)
-                }
-            }
-        }
+        Spacer(Modifier.height(20.dp))
+        PremiumBanner(
+            title = when (engine.brainReachable) {
+                true -> "Brain connected"; false -> "Brain unreachable"
+                null -> "Connecting to your brain…"
+            },
+            subtitle = if (controlsOn) "Controls on · tap the mic and speak"
+                else "Controls are off · tap to finish setup",
+            ok = engine.brainReachable == true && controlsOn,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = if (!controlsOn) onGoSetup else null
+        )
 
         Spacer(Modifier.height(28.dp))
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Orb(150, level = engine.level, listening = engine.phase == Phase.ACTING)
+            Orb(180, level = engine.level, state = when (engine.phase) {
+                Phase.THINKING -> OrbState.THINKING
+                Phase.ACTING -> OrbState.ACTING
+                else -> if (engine.speaking) OrbState.SPEAKING else OrbState.IDLE
+            })
+        }
+        if (engine.speaking || engine.phase == Phase.THINKING ||
+            engine.phase == Phase.ACTING) {
+            Spacer(Modifier.height(18.dp))
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                VoiceWaveform(
+                    state = when {
+                        engine.speaking -> OrbState.SPEAKING
+                        engine.phase == Phase.THINKING -> OrbState.THINKING
+                        else -> OrbState.ACTING
+                    },
+                    level = engine.level
+                )
+            }
+            if (engine.speaking) {
+                Spacer(Modifier.height(6.dp))
+                Text("Speaking… tap Stop in the capsule to interrupt.",
+                    color = c.textSecondary, fontFamily = Inter, fontSize = 13.sp,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            }
         }
         Spacer(Modifier.height(28.dp))
 
@@ -399,8 +469,9 @@ fun ControlScreen(settings: AikoSettings, onMicTap: () -> Unit,
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            listOf("Open WhatsApp", "Scroll down", "Go back").forEach { example ->
-                Chip(example) { Engine.runCommand(example, "chip") }
+            val tints = listOf(c.pastelMint, c.pastelSky, c.pastelPeach)
+            listOf("Open WhatsApp", "Scroll down", "Go back").forEachIndexed { i, example ->
+                Chip(example, tint = tints[i]) { Engine.runCommand(example, "chip") }
             }
         }
         Spacer(Modifier.height(22.dp))
@@ -410,10 +481,10 @@ fun ControlScreen(settings: AikoSettings, onMicTap: () -> Unit,
                 value = typed, onValueChange = { typed = it },
                 placeholder = { Text("Type a command", fontFamily = Inter) },
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = c.accent, unfocusedBorderColor = c.hairline,
-                    focusedContainerColor = c.surface, unfocusedContainerColor = c.surface,
+                    focusedBorderColor = c.accent, unfocusedBorderColor = Color.Transparent,
+                    focusedContainerColor = c.card, unfocusedContainerColor = c.card,
                     focusedTextColor = c.textPrimary, unfocusedTextColor = c.textPrimary
                 ),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
@@ -423,7 +494,10 @@ fun ControlScreen(settings: AikoSettings, onMicTap: () -> Unit,
                 singleLine = true
             )
             Spacer(Modifier.width(10.dp))
-            Box(Modifier.size(52.dp).clip(CircleShape).background(c.buttonFill)
+            Box(Modifier.size(56.dp).shadow(12.dp, CircleShape,
+                    ambientColor = Color(0xFF7C5CFF).copy(alpha = 0.4f),
+                    spotColor = Color(0xFF7C5CFF).copy(alpha = 0.4f))
+                .clip(CircleShape).background(OrbGradient)
                 .clickable {
                     if (typed.isNotBlank()) { Engine.runCommand(typed, "type"); typed = "" }
                 }, contentAlignment = Alignment.Center) {
@@ -434,7 +508,10 @@ fun ControlScreen(settings: AikoSettings, onMicTap: () -> Unit,
         Spacer(Modifier.height(26.dp))
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(84.dp).clip(CircleShape).background(c.buttonFill)
+                Box(Modifier.size(88.dp).shadow(20.dp, CircleShape,
+                        ambientColor = Color(0xFF7C5CFF).copy(alpha = 0.45f),
+                        spotColor = Color(0xFF7C5CFF).copy(alpha = 0.45f))
+                    .clip(CircleShape).background(OrbGradient)
                     .clickable { onMicTap() }, contentAlignment = Alignment.Center) {
                     Icon(MicIcon, contentDescription = "Tap and speak",
                         tint = Color.White, modifier = Modifier.size(38.dp))
@@ -456,14 +533,17 @@ fun ListeningView(name: String, transcript: String, level: Float,
         .padding(horizontal = 22.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(40.dp))
-        Text("Listening…", color = c.textSecondary, fontFamily = Inter, fontSize = 17.sp)
+        Text("Listening…", color = c.textPrimary, fontFamily = Inter, fontSize = 30.sp,
+            fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
         if (online) {
             Spacer(Modifier.height(6.dp))
             Text("Online recognition", color = c.warning, fontFamily = Inter, fontSize = 13.sp)
         }
         Spacer(Modifier.weight(1f))
-        Orb(190, level = level, listening = true)
-        Spacer(Modifier.height(36.dp))
+        Orb(210, level = level, state = OrbState.LISTENING)
+        Spacer(Modifier.height(26.dp))
+        VoiceWaveform(OrbState.LISTENING, level)
+        Spacer(Modifier.height(26.dp))
         Text(transcript.ifBlank { "Say something like \"Open WhatsApp\"" },
             color = if (transcript.isBlank()) c.textTertiary else c.textPrimary,
             fontFamily = Inter, fontSize = 28.sp, fontWeight = FontWeight.Medium,
@@ -488,7 +568,7 @@ fun ConfirmationSheet(pending: com.kuki.agent.core.PendingConfirmation) {
     ModalBottomSheet(
         onDismissRequest = { Engine.cancelPending() },
         containerColor = c.surfaceElevated,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
     ) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding()
             .padding(horizontal = 22.dp, vertical = 8.dp)) {

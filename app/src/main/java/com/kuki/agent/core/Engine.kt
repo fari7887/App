@@ -5,6 +5,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import com.kuki.agent.control.ActionExecutor
 import com.kuki.agent.control.AikoAccessibilityService
+import com.kuki.agent.control.CapsuleState
 import com.kuki.agent.control.OverlayPill
 import com.kuki.agent.system.ActingService
 import com.kuki.agent.voice.Speaker
@@ -46,7 +47,8 @@ data class EngineState(
     val errorAction: String? = null, // settings|setup|retry
     val checklist: List<Pair<String, Boolean?>> = emptyList(), // label, null=pending
     val pending: PendingConfirmation? = null,
-    val brainReachable: Boolean? = null
+    val brainReachable: Boolean? = null,
+    val speaking: Boolean = false
 )
 
 object Engine {
@@ -67,27 +69,62 @@ object Engine {
         if (::appContext.isInitialized) return
         appContext = context.applicationContext
         settingsStore = SettingsStore(appContext)
-        speaker = Speaker(appContext)
+        speaker = Speaker(appContext).apply {
+            onSpeakingChanged = { speaking ->
+                _state.update { it.copy(speaking = speaking) }
+                scope.launch { syncCapsule() }
+            }
+        }
         executor = ActionExecutor(appContext)
         scope.launch {
             val s = settingsStore.current()
             _state.update { it.copy(brainReachable = brain.health(s.endpoint)) }
         }
+        // Capsule + indicator always mirror real phase/speaking state.
+        scope.launch {
+            var last: Pair<Phase, Boolean>? = null
+            _state.collect { st ->
+                val key = st.phase to st.speaking
+                if (key != last) { last = key; syncCapsule() }
+            }
+        }
     }
+
+
+    /** Capsule mirrors real state only; idle/stopped removes it. */
+    private suspend fun syncCapsule() {
+        if (!::appContext.isInitialized) return
+        val st = _state.value
+        val name = try { settingsStore.current().assistantName } catch (e: Exception) { "Aiko" }
+        val capsule = when {
+            st.phase == Phase.LISTENING -> CapsuleState.LISTENING
+            st.phase == Phase.THINKING -> CapsuleState.THINKING
+            st.phase == Phase.ACTING -> CapsuleState.ACTING
+            st.phase == Phase.CONFIRMING -> CapsuleState.CONFIRMING
+            st.speaking -> CapsuleState.SPEAKING
+            else -> null
+        }
+        if (capsule == null) OverlayPill.hide()
+        else OverlayPill.showState(appContext, name, capsule) { requestStop() }
+    }
+    private fun syncCapsuleAsync() { scope.launch { syncCapsule() } }
 
     fun setListening(transcript: String = "", online: Boolean = false) {
         _state.update { it.copy(phase = Phase.LISTENING, transcript = transcript,
             onlineRecognition = online, error = null) }
+        syncCapsuleAsync()
     }
     fun updateTranscript(t: String) { _state.update { it.copy(transcript = t) } }
-    fun updateLevel(l: Float) { _state.update { it.copy(level = l) } }
+    fun updateLevel(l: Float) { OverlayPill.level = l; _state.update { it.copy(level = l) } }
     fun setIdle() {
         if (_state.value.phase == Phase.LISTENING) {
             _state.update { it.copy(phase = Phase.IDLE, transcript = "", level = 0f) }
+            syncCapsuleAsync()
         }
     }
     fun showError(message: String, action: String? = null) {
         _state.update { it.copy(phase = Phase.IDLE, error = message, errorAction = action) }
+        syncCapsuleAsync()
     }
     fun clearError() { _state.update { it.copy(error = null, errorAction = null) } }
 
@@ -115,6 +152,7 @@ object Engine {
         val startedAt = System.currentTimeMillis()
         _state.update { it.copy(phase = Phase.THINKING, lastCommand = command,
             error = null, checklist = emptyList(), transcript = "") }
+        syncCapsule()
 
         val service = AikoAccessibilityService.instance
         val snapshot = service?.snapshot()
@@ -317,7 +355,7 @@ object Engine {
             "Failed"
         }
 
-        OverlayPill.hide()
+        syncCapsule()
         ActingService.stop(appContext)
 
         val failedStep = journal.firstOrNull { !it.ok }

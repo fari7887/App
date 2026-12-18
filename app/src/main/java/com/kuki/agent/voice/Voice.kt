@@ -8,6 +8,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 
 class VoiceInput(private val context: Context) {
@@ -107,12 +108,27 @@ class VoiceInput(private val context: Context) {
 class Speaker(context: Context) {
     private var tts: TextToSpeech? = null
     @Volatile private var ready = false
+    /** Real playback state, driven by UtteranceProgressListener only. */
+    var onSpeakingChanged: ((Boolean) -> Unit)? = null
 
     init {
         tts = TextToSpeech(context.applicationContext) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 tts?.language = Locale.US
                 ready = true
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(id: String?) { onSpeakingChanged?.invoke(true) }
+                    override fun onDone(id: String?) { onSpeakingChanged?.invoke(false) }
+                    @Deprecated("deprecated") override fun onError(id: String?) {
+                        onSpeakingChanged?.invoke(false)
+                    }
+                    override fun onError(id: String?, code: Int) {
+                        onSpeakingChanged?.invoke(false)
+                    }
+                    override fun onStop(id: String?, interrupted: Boolean) {
+                        onSpeakingChanged?.invoke(false)
+                    }
+                })
             }
         }
     }
@@ -123,6 +139,9 @@ class Speaker(context: Context) {
         tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "aiko-reply")
     }
 
-    fun stop() { try { tts?.stop() } catch (e: Exception) {} }
+    fun stop() {
+        try { tts?.stop() } catch (e: Exception) {}
+        onSpeakingChanged?.invoke(false)
+    }
     fun shutdown() { try { tts?.shutdown() } catch (e: Exception) {} }
 }

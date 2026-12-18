@@ -110,7 +110,7 @@ fun SettingsScreen(settings: AikoSettings, onAbout: () -> Unit) {
                     placeholder = { Text(if (hasKey) "New API key" else "Paste your API key",
                         fontFamily = Inter) },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(18.dp),
                     visualTransformation = if (showKey) VisualTransformation.None
                         else PasswordVisualTransformation(),
                     colors = fieldColors(),
@@ -292,7 +292,7 @@ fun SettingsScreen(settings: AikoSettings, onAbout: () -> Unit) {
                     Text("About ${settings.assistantName}", color = c.textPrimary,
                         fontFamily = Inter, fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold)
-                    Text("Version 2.0 · Your brain, your data.",
+                    Text("Version 2.1 · Your brain, your data.",
                         color = c.textSecondary, fontFamily = Inter, fontSize = 14.sp)
                 }
                 Text("›", color = c.link, fontSize = 24.sp)
@@ -370,9 +370,9 @@ fun SettingsScreen(settings: AikoSettings, onAbout: () -> Unit) {
 @Composable
 fun fieldColors() = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = LocalAikoColors.current.accent,
-    unfocusedBorderColor = LocalAikoColors.current.hairline,
-    focusedContainerColor = LocalAikoColors.current.background,
-    unfocusedContainerColor = LocalAikoColors.current.background,
+    unfocusedBorderColor = Color.Transparent,
+    focusedContainerColor = LocalAikoColors.current.inputFill,
+    unfocusedContainerColor = LocalAikoColors.current.inputFill,
     focusedTextColor = LocalAikoColors.current.textPrimary,
     unfocusedTextColor = LocalAikoColors.current.textPrimary
 )
@@ -383,7 +383,7 @@ fun AikoTextField(value: String, onChange: (String) -> Unit, placeholder: String
         value = value, onValueChange = onChange,
         placeholder = { Text(placeholder, fontFamily = Inter) },
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = fieldColors(),
         singleLine = true
     )
@@ -415,16 +415,16 @@ fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
 fun Segmented(options: List<Pair<String, String>>, selected: String,
               onSelect: (String) -> Unit) {
     val c = LocalAikoColors.current
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.background)
-        .padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.inputFill)
+        .padding(5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         options.forEach { (value, label) ->
             val isSelected = value == selected
-            Box(Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
-                .background(if (isSelected) c.buttonFill else Color.Transparent)
+            Box(Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                .background(if (isSelected) c.card else Color.Transparent)
                 .clickable { onSelect(value) }
                 .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center) {
-                Text(label, color = if (isSelected) Color.White else c.textPrimary,
+                Text(label, color = if (isSelected) c.accent else c.textSecondary,
                     fontFamily = Inter, fontSize = 15.sp,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal)
             }
@@ -448,7 +448,7 @@ fun AboutScreen(settings: AikoSettings, onBack: () -> Unit,
             Text(settings.assistantName, color = c.textPrimary, fontFamily = Inter,
                 fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
-            Text("Version 2.0", color = c.textSecondary, fontFamily = Inter, fontSize = 15.sp)
+            Text("Version 2.1", color = c.textSecondary, fontFamily = Inter, fontSize = 15.sp)
         }
         Spacer(Modifier.height(26.dp))
         AikoCard(Modifier.fillMaxWidth()) {
@@ -493,8 +493,9 @@ fun AboutScreen(settings: AikoSettings, onBack: () -> Unit,
         }
         SectionTitle("Credits")
         AikoCard(Modifier.fillMaxWidth()) {
-            Text("Accessibility-control approach inspired by Joyride (MIT) — no code " +
-                "copied. Design language inspired by apple.com — not affiliated with " +
+            Text("Accessibility-control approach inspired by Joyride (MIT) and the state " +
+                "capsule behavior inspired by Capsular (Apache-2.0) — original code, " +
+                "no code copied. Design language inspired by apple.com — not affiliated with " +
                 "Apple. Font: Inter. Brain: your own API.",
                 color = c.textSecondary, fontFamily = Inter, fontSize = 15.sp,
                 lineHeight = 23.sp)
@@ -523,13 +524,16 @@ fun CapabilityScreen(onBack: () -> Unit, onRun: (String) -> Unit) {
         .padding(horizontal = 22.dp)) {
         ScreenTitle("What can you do?", "Tap any example to run it.", onBack = onBack)
         Spacer(Modifier.height(20.dp))
-        examples.forEach { (command, desc) ->
-            AikoCard(Modifier.fillMaxWidth().clickable { onRun(command) }) {
+        val tints = listOf(c.pastelLavender, c.pastelSky, c.pastelMint,
+            c.pastelPeach, c.pastelPink)
+        examples.forEachIndexed { i, (command, desc) ->
+            AikoCard(Modifier.fillMaxWidth().clickable { onRun(command) },
+                tint = tints[i % tints.size]) {
                 Column {
-                    Text("\"$command\"", color = c.textPrimary, fontFamily = Inter,
+                    Text("\"$command\"", color = c.onPastel, fontFamily = Inter,
                         fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
-                    Text(desc, color = c.textSecondary, fontFamily = Inter, fontSize = 14.sp)
+                    Text(desc, color = c.onPastel.copy(alpha = 0.65f), fontFamily = Inter, fontSize = 14.sp)
                 }
             }
             Spacer(Modifier.height(10.dp))

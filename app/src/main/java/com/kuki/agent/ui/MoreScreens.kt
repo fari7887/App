@@ -11,6 +11,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -92,15 +93,16 @@ fun ScreenTitle(title: String, subtitle: String? = null, onBack: (() -> Unit)? =
         Spacer(Modifier.height(18.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) {
-                Box(Modifier.size(40.dp).clip(CircleShape).background(c.surface)
+                Box(Modifier.size(44.dp).clip(CircleShape).background(c.card)
+                    .border(1.dp, c.hairline.copy(alpha = 0.6f), CircleShape)
                     .clickable { onBack() }, contentAlignment = Alignment.Center) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back",
                         tint = c.textPrimary, modifier = Modifier.size(22.dp))
                 }
                 Spacer(Modifier.width(14.dp))
             }
-            Text(title, color = c.textPrimary, fontFamily = Inter, fontSize = 32.sp,
-                fontWeight = FontWeight.SemiBold)
+            Text(title, color = c.textPrimary, fontFamily = Inter, fontSize = 36.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp)
         }
         if (subtitle != null) {
             Spacer(Modifier.height(6.dp))
@@ -162,6 +164,13 @@ fun SetupScreen(settings: AikoSettings, onGoSettings: () -> Unit, onTryCommand: 
         ScreenTitle("Setup", if (readyCount == 5) "You're all set."
             else "$readyCount of 5 ready. Each step takes a few seconds.")
         Spacer(Modifier.height(22.dp))
+        PremiumBanner(
+            title = if (readyCount == 5) "All set" else "Almost there",
+            subtitle = "$readyCount of 5 ready · Aiko only acts on your command",
+            ok = readyCount == 5,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(16.dp))
 
         SetupRow(Icons.Filled.Settings, "Aiko Controls",
             "Lets Aiko tap and type for you.", controlsOn, "Open Accessibility") {
