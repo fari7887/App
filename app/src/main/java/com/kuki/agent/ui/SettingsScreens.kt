@@ -55,6 +55,7 @@ fun SettingsScreen(settings: AikoSettings, onAbout: () -> Unit) {
     val c = LocalAikoColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val auth by com.kuki.agent.auth.AuthManager.state.collectAsState()
 
     var endpoint by remember(settings.endpoint) { mutableStateOf(settings.endpoint) }
     var name by remember(settings.assistantName) { mutableStateOf(settings.assistantName) }
@@ -87,6 +88,21 @@ fun SettingsScreen(settings: AikoSettings, onAbout: () -> Unit) {
         .padding(horizontal = 22.dp)) {
         ScreenTitle("Settings")
         Spacer(Modifier.height(10.dp))
+
+        SectionTitle("Account")
+        AikoCard(Modifier.fillMaxWidth()) {
+            Column {
+                val signedInUser = auth as? com.kuki.agent.auth.AuthState.SignedIn
+                Text(signedInUser?.email ?: signedInUser?.name ?: "Not signed in",
+                    color = c.textPrimary, fontFamily = Inter, fontSize = 17.sp)
+                if (signedInUser != null) {
+                    Spacer(Modifier.height(8.dp))
+                    TextLink("Sign out") {
+                        scope.launch { com.kuki.agent.auth.AuthManager.signOut(context) }
+                    }
+                }
+            }
+        }
 
         SectionTitle("Brain")
         AikoCard(Modifier.fillMaxWidth()) {
@@ -487,7 +503,7 @@ fun AboutScreen(settings: AikoSettings, onBack: () -> Unit,
                       "while listening, and Settings can require on-device only.") +
                 "\n\n• Your API key is encrypted on this phone and sent only to your " +
                 "API. History and settings never leave this phone and are excluded " +
-                "from backups. No ads, no accounts, no analytics.",
+                "from backups. No ads and no analytics. Your account is only used to sign you in.",
                 color = c.textSecondary, fontFamily = Inter, fontSize = 15.sp,
                 lineHeight = 23.sp)
         }

@@ -3,8 +3,8 @@
 Aiko is a Joyride/Skydive-style voice phone-control assistant for Android,
 built on infrastructure Kuki owns: the brain is **his own API**
 (`https://anime-world-api-ten.vercel.app`, `POST /api/agent`), not a
-third-party assistant. No OpenAI/Gemini branding, no ads, no accounts,
-no analytics. English UI throughout.
+third-party assistant. No OpenAI/Gemini branding, no ads, no analytics.
+Sign in with email or Google (Firebase Auth). English UI throughout.
 
 Built per **Blueprint v2.1** (`BLUEPRINT.md` — read it first; it is the spec).
 

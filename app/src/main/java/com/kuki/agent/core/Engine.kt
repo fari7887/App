@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
 enum class Phase { IDLE, LISTENING, THINKING, CONFIRMING, ACTING }
@@ -351,6 +353,8 @@ object Engine {
                         plan.actions, journal.toList(), plan.provider ?: "")
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             "Failed"
         }
@@ -382,6 +386,7 @@ object Engine {
         vibrate(if (result == "Done") 40 else 80)
     }
 
+    private val historyMutex = Mutex()
     private var historyRowId: Long = -1
     private var historyCommandId: String = ""
 
@@ -390,26 +395,29 @@ object Engine {
         result: String, reply: String, risk: Risk,
         actions: List<AikoAction>, journal: List<JournalEntry>, provider: String
     ) {
-        val apiKey = settingsStore.apiKey()
-        val dao = AikoDatabase.get(appContext).historyDao()
-        val entry = HistoryEntry(
-            id = if (historyCommandId == commandId) historyRowId.coerceAtLeast(0) else 0,
-            commandId = commandId,
-            command = Scrub.scrubText(command, apiKey),
-            source = source, startedAt = startedAt,
-            durationMs = System.currentTimeMillis() - startedAt,
-            result = result, reply = Scrub.scrubText(reply, apiKey),
-            risk = risk.name.lowercase(),
-            actionsJson = JournalEntry.actionsToJson(actions),
-            journalJson = JournalEntry.listToJson(journal),
-            provider = provider
-        )
-        if (historyCommandId == commandId && historyRowId > 0) {
-            dao.update(entry)
-        } else {
-            historyRowId = dao.insert(entry)
-            historyCommandId = commandId
-            dao.trim()
+        historyMutex.withLock {
+            val apiKey = settingsStore.apiKey()
+            val dao = AikoDatabase.get(appContext).historyDao()
+            val entry = HistoryEntry(
+                id = if (historyCommandId == commandId) historyRowId.coerceAtLeast(0) else 0,
+                commandId = commandId,
+                command = Scrub.scrubText(command, apiKey),
+                source = source, startedAt = startedAt,
+                durationMs = System.currentTimeMillis() - startedAt,
+                result = result, reply = Scrub.scrubText(reply, apiKey),
+                risk = risk.name.lowercase(),
+                actionsJson = JournalEntry.actionsToJson(actions),
+                journalJson = JournalEntry.listToJson(journal),
+                provider = provider
+            )
+            if (historyCommandId == commandId && historyRowId > 0) {
+                dao.update(entry)
+            } else {
+                historyRowId = dao.insert(entry)
+                historyCommandId = commandId
+                dao.trim()
+            }
+    
         }
     }
 

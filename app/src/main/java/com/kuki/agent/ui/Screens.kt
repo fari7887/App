@@ -57,6 +57,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kuki.agent.auth.AuthManager
+import com.kuki.agent.auth.AuthState
 import com.kuki.agent.control.AikoAccessibilityService
 import com.kuki.agent.core.AikoSettings
 import com.kuki.agent.core.Engine
@@ -79,10 +81,19 @@ fun AikoAppRoot(settings: AikoSettings, startListeningSignal: Int,
     var splashDone by remember { mutableStateOf(false) }
     var replayOnboarding by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val auth by AuthManager.state.collectAsState()
+    // Until Firebase is configured (google-services.json added), sign-in cannot
+    // succeed, so the login screen offers "Continue without account" instead of
+    // locking the user out. Once configured, the gate is strict.
+    var guestContinue by remember { mutableStateOf(false) }
+    val signedIn = auth is AuthState.SignedIn || guestContinue
+    var handledSignal by remember { mutableStateOf(0) }
 
     LaunchedEffect(Unit) { delay(650); splashDone = true }
-    LaunchedEffect(startListeningSignal) {
-        if (startListeningSignal > 0) {
+    // Tile/widget launches only start listening once the user is signed in.
+    LaunchedEffect(startListeningSignal, signedIn, splashDone) {
+        if (startListeningSignal > handledSignal && signedIn && splashDone) {
+            handledSignal = startListeningSignal
             tab = Tab.CONTROL; pushed = Pushed.NONE
             delay(350)
             onMicTap("tile")
@@ -92,6 +103,12 @@ fun AikoAppRoot(settings: AikoSettings, startListeningSignal: Int,
     Box(Modifier.fillMaxSize().background(c.background)) {
         when {
             !splashDone -> SplashScreen(settings.assistantName)
+            auth is AuthState.Loading -> Box(Modifier.fillMaxSize())
+            auth is AuthState.SignedOut && !guestContinue -> AuthScreen(
+                settings.assistantName,
+                onContinueWithoutAccount =
+                    if (!AuthManager.configured) ({ guestContinue = true }) else null
+            )
             !settings.onboardingDone || replayOnboarding -> OnboardingScreen(
                 assistantName = settings.assistantName,
                 onDone = {
@@ -111,7 +128,7 @@ fun AikoAppRoot(settings: AikoSettings, startListeningSignal: Int,
                                     onBack = { pushed = Pushed.NONE },
                                     onRunAgain = { cmd ->
                                         pushed = Pushed.NONE; tab = Tab.CONTROL
-                                        Engine.runCommand(cmd, "type")
+                                        Engine.runCommand(cmd, "retry")
                                     })
                             pushed == Pushed.ABOUT -> AboutScreen(settings,
                                 onBack = { pushed = Pushed.NONE },
@@ -329,7 +346,6 @@ fun ControlScreen(settings: AikoSettings, onMicTap: () -> Unit,
                   onGoSettings: () -> Unit) {
     val c = LocalAikoColors.current
     val engine by Engine.state.collectAsState()
-    var typed by remember { mutableStateOf("") }
     val controlsOn = AikoAccessibilityService.isRunning()
 
     if (engine.phase == Phase.LISTENING) {
@@ -457,7 +473,7 @@ fun ControlScreen(settings: AikoSettings, onMicTap: () -> Unit,
                             "retry" -> TextLink("Retry") {
                                 Engine.clearError()
                                 if (engine.lastCommand.isNotEmpty())
-                                    Engine.runCommand(engine.lastCommand, "type")
+                                    Engine.runCommand(engine.lastCommand, "retry")
                             }
                         }
                         Spacer(Modifier.width(18.dp))
@@ -476,35 +492,6 @@ fun ControlScreen(settings: AikoSettings, onMicTap: () -> Unit,
         }
         Spacer(Modifier.height(22.dp))
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = typed, onValueChange = { typed = it },
-                placeholder = { Text("Type a command", fontFamily = Inter) },
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(24.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = c.accent, unfocusedBorderColor = Color.Transparent,
-                    focusedContainerColor = c.card, unfocusedContainerColor = c.card,
-                    focusedTextColor = c.textPrimary, unfocusedTextColor = c.textPrimary
-                ),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = {
-                    if (typed.isNotBlank()) { Engine.runCommand(typed, "type"); typed = "" }
-                }),
-                singleLine = true
-            )
-            Spacer(Modifier.width(10.dp))
-            Box(Modifier.size(56.dp).shadow(12.dp, CircleShape,
-                    ambientColor = Color(0xFF7C5CFF).copy(alpha = 0.4f),
-                    spotColor = Color(0xFF7C5CFF).copy(alpha = 0.4f))
-                .clip(CircleShape).background(OrbGradient)
-                .clickable {
-                    if (typed.isNotBlank()) { Engine.runCommand(typed, "type"); typed = "" }
-                }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Send, contentDescription = "Send command",
-                    tint = Color.White, modifier = Modifier.size(24.dp))
-            }
-        }
         Spacer(Modifier.height(26.dp))
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {

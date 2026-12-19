@@ -349,7 +349,7 @@ fun HistoryScreen(onOpenDetail: (Long) -> Unit, onGoControl: () -> Unit) {
                     }
                     HistoryRow(entry,
                         onClick = { onOpenDetail(entry.id) },
-                        onRetry = { Engine.runCommand(entry.command, "type") })
+                        onRetry = { Engine.runCommand(entry.command, "retry") })
                     Spacer(Modifier.height(10.dp))
                 }
                 Spacer(Modifier.height(24.dp))

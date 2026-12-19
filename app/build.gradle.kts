@@ -1,8 +1,14 @@
+import java.io.File
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
+}
+
+// Firebase sign-in is enabled once google-services.json is placed in app/.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 android {
@@ -13,14 +19,28 @@ android {
         applicationId = "com.kuki.agent"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "2.1"
+        versionCode = 5
+        versionName = "2.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        create("release") {
+            // Keystore + passwords live outside the repo (never committed).
+            val signDir = File("/home/hatch/workspace/private/aiko-signing")
+            storeFile = File(signDir, "aiko-release.keystore")
+            storePassword = File(signDir, "keystore-password.txt").readText().trim()
+            keyAlias = "aiko"
+            keyPassword = File(signDir, "key-password.txt").readText().trim()
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         debug {
@@ -60,5 +80,18 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.google.crypto.tink:tink-android:1.15.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    implementation("com.google.firebase:firebase-auth")
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
     testImplementation("junit:junit:4.13.2")
+}
+
+// VM sandbox blocks Java loopback sockets, so Gradle worker daemons cannot
+// connect; keep compilation in-process.
+tasks.withType<JavaCompile>().configureEach {
+    options.isIncremental = false
+    options.isFork = false
 }

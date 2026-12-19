@@ -63,7 +63,7 @@ class VoiceInput(private val context: Context) {
                     SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
                         "Recognition needs a connection right now. You can type instead."
                     SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "I'm still listening. One moment."
-                    else -> "Listening failed. Try again or type your command."
+                    else -> "Listening failed. Please try again."
                 })
             }
             override fun onResults(results: Bundle?) {
@@ -89,7 +89,7 @@ class VoiceInput(private val context: Context) {
         try {
             recognizer?.startListening(intent)
         } catch (e: Exception) {
-            onError("Listening failed. Try again or type your command.")
+            onError("Listening failed. Please try again.")
         }
     }
 

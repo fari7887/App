@@ -16,7 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
-import com.kuki.agent.core.AikoSettings
+import com.kuki.agent.auth.AuthManager
 import com.kuki.agent.core.Engine
 import com.kuki.agent.system.EXTRA_SOURCE
 import com.kuki.agent.system.EXTRA_START_LISTENING
@@ -31,6 +31,7 @@ class AikoApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Engine.init(this)
+        AuthManager.init(this)
     }
 }
 
@@ -43,25 +44,30 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) beginListening()
-        else Engine.showError("Microphone permission is off. Allow it in Setup, or type your command.", "setup")
+        else Engine.showError("Microphone permission is off. Allow it in Setup to use voice.", "setup")
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Engine.init(this)
+        AuthManager.init(this)
         voice = VoiceInput(this)
         handleIntent(intent)
         setContent {
-            val settings by Engine.settingsStore.settings
-                .collectAsState(initial = AikoSettings())
-            AikoTheme(settings.theme) {
-                AikoAppRoot(
-                    settings = settings,
-                    startListeningSignal = startListeningRequest,
-                    onMicTap = { source -> requestListening(source) },
-                    onStopListening = { voice.stop(); Engine.setIdle() }
-                )
+            // null until DataStore has loaded, so returning users never flash onboarding.
+            val loaded by Engine.settingsStore.settings
+                .collectAsState(initial = null)
+            val settings = loaded
+            AikoTheme(settings?.theme ?: "system") {
+                if (settings != null) {
+                    AikoAppRoot(
+                        settings = settings,
+                        startListeningSignal = startListeningRequest,
+                        onMicTap = { source -> requestListening(source) },
+                        onStopListening = { voice.stop(); Engine.setIdle() }
+                    )
+                }
             }
         }
     }
